@@ -1,13 +1,33 @@
-<div>
-    <p>Test card</p>
+---
+interface Props {
+    images: {
+        src: string;
+        alt: string;
+        href: string;
+    }[];
+}
+
+const { images } = Astro.props;
+---
+
+<div class="images">
+    {images.map((image) => (
+        <a href={image.href}>
+            <img src={image.src} alt={image.alt} width="100px" height="160px"/>
+        </a>
+    ))}
 </div>
 
 <style>
-    div {
-        background-color: black;
-        padding: .5rem 2rem;
-        border-radius: 0.5rem;
-        color: white;
-        width: max-content;
+    .images {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        width: 25rem;
+        height: 10rem;
+    }
+
+    img {
+        width: 100%;
     }
 </style>

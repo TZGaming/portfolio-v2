@@ -1,10 +1,18 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import WerkCard from "../components/WerkCard.astro";
+
+const werkFotos = [
+    {
+        src: "/images/sw2.avif",
+        alt: "Profile Card Jaar 1",
+        href: "https://tom-connect-your-tribe-profile-card.onrender.com",
+    },
+];
 ---
 
 <BaseLayout />
 <main>
     <h1>Tom Zuidervaart</h1>
-    <WerkCard />
+    <WerkCard images={werkFotos} />
 </main>
