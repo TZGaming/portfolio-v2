@@ -38,7 +38,7 @@ const werkFotos = [
 ---
 
 <BaseLayout>
-    <main id="physics-field">
+    <main>
         <h1>Tom Zuidervaart</h1>
         <WerkCard images={werkFotos} />
     </main>
@@ -48,9 +48,171 @@ const werkFotos = [
     </footer>
 </BaseLayout>
 
+<script>
+// 1. Matter.js rekent uit hoe dingen vallen en botsen.
+    import Matter from "matter-js";
+
+    // Dit zijn de Matter.js-functies die we hieronder gebruiken.
+    const { Bodies, Engine, Events, Runner, World } = Matter;
+
+    // Zoek de kaartlinks en de tafel in de HTML.
+    const cardsOnPage = document.querySelectorAll<HTMLElement>("[data-werk-card]");
+    const tableElement = document.querySelector<HTMLElement>("#physics-tafel");
+
+// 2. Start de simulatie alleen als er kaarten zijn.
+    if (cardsOnPage.length > 0) {
+        // Zonder tafel weet Matter.js niet waar de kaarten moeten stoppen.
+        if (!tableElement) {
+            throw new Error("Matter.js heeft het element #physics-tafel nodig.");
+        }
+
+        // De engine rekent beweging en botsingen uit.
+        const engine = Engine.create();
+        // Op een scherm loopt y naar beneden, dus positieve zwaartekracht laat kaarten vallen.
+        engine.gravity.y = 1;
+
+// 3. Bewaar waar de kaarten staan voordat de simulatie ze verplaatst.
+        // Bewaar eerst de plek en grootte van elke kaart in pixels op het scherm.
+        // Dit doen we vóór position: fixed, omdat dat de gewone flex-indeling verandert.
+        const cardStarts = Array.from(cardsOnPage, (element) => {
+            const start = element.getBoundingClientRect();
+            return { element, start, startY: start.top };
+        });
+
+        // De bovenkant van de tafel is de plek waar kaarten op moeten landen.
+        const tableTop = tableElement.getBoundingClientRect().top;
+
+        // Groepeer kaarten die naast elkaar staan, zodat we een hele kolom kunnen verplaatsen.
+        const columns = new Map<number, typeof cardStarts>();
+
+        for (const card of cardStarts) {
+            // Kaarten met dezelfde x-plek horen bij dezelfde kolom.
+            const columnX = Math.round(card.start.left);
+            const column = columns.get(columnX) ?? [];
+            column.push(card);
+            columns.set(columnX, column);
+        }
+
+        for (const column of columns.values()) {
+            // Sorteer van boven naar beneden, zodat we weten welke kaart onderaan staat.
+            column.sort((a, b) => a.start.top - b.start.top);
+            const lastCard = column[column.length - 1];
+
+            if (lastCard && lastCard.start.bottom > tableTop) {
+                // Op een laag scherm kan een kaart achter de tafel beginnen.
+                // Zet de hele kolom dan boven de tafel, met een klein gat ertussen.
+                const gap = 16;
+                column.forEach((card, index) => {
+                    // Het aantal kaarten boven deze kaart bepaalt hoe hoog hij start.
+                    const cardsAbove = column.length - index - 1;
+                    card.startY =
+                        tableTop -
+                        card.start.height -
+                        gap -
+                        cardsAbove * (card.start.height + gap);
+                });
+            }
+        }
+
+// 4. Maak voor elke zichtbare kaart een onzichtbare physics-rechthoek.
+        const cards = cardStarts.map(({ element, start, startY }) => {
+            // Zet de echte kaart vast aan het scherm; straks verplaatsen we hem zelf.
+            element.style.position = "fixed";
+            element.style.left = "0";
+            element.style.top = "0";
+            // Laat draaien rond het midden, net als de Matter-rechthoek.
+            element.style.transformOrigin = "center";
+
+            // Matter gebruikt het midden van de rechthoek als positie.
+            // Daarom tellen we de helft van de breedte en hoogte bij de plek op.
+            const body = Bodies.rectangle(
+                start.left + start.width / 2,
+                startY + start.height / 2,
+                start.width,
+                start.height,
+                {
+                    // Bepaalt hoeveel de kaart terugstuitert: 1.5 geeft een flinke stuiter.
+                    restitution: 1.5,
+                    // Wrijving remt het schuiven als kaarten elkaar of de tafel raken.
+                    friction: 0.8,
+                    // Luchtweerstand remt de kaart terwijl hij door de lucht valt.
+                    frictionAir: 0.01,
+                },
+            );
+
+            // Bewaar de HTML-kaart, de physics-rechthoek en de grootte samen.
+            return { element, body, width: start.width, height: start.height };
+        });
+
+// 5. Maak de onzichtbare vloer en zijmuren.
+        let boundaries: ReturnType<typeof Bodies.rectangle>[] = [];
+        const addBoundaries = () => {
+            // Haal oude muren weg voordat we nieuwe maken, bijvoorbeeld na een resize.
+            boundaries.forEach((boundary) => World.remove(engine.world, boundary));
+
+            // Meet waar de zichtbare tafel staat, zodat de physics-vloer daar precies op komt.
+            const table = tableElement.getBoundingClientRect();
+            // De zijmuren zijn 100 pixels dik.
+            const wall = 100;
+
+            boundaries = [
+                // Bodies.rectangle krijgt midden-x, midden-y, breedte en hoogte.
+                // isStatic zorgt dat deze vloer niet valt of beweegt.
+                Bodies.rectangle(
+                    table.left + table.width / 2,
+                    table.top + table.height / 2,
+                    table.width,
+                    table.height,
+                    { isStatic: true },
+                ),
+                // Linkermuur: net buiten het scherm en twee schermen hoog.
+                Bodies.rectangle(
+                    -wall / 2,
+                    window.innerHeight / 2,
+                    wall,
+                    window.innerHeight * 2,
+                    { isStatic: true },
+                ),
+                // Rechtermuur, ook net buiten het scherm.
+                Bodies.rectangle(
+                    window.innerWidth + wall / 2,
+                    window.innerHeight / 2,
+                    wall,
+                    window.innerHeight * 2,
+                    { isStatic: true },
+                ),
+            ];
+
+            // Voeg de vloer en muren toe aan de wereld waar Matter.js mee rekent.
+            World.add(engine.world, boundaries);
+        };
+
+        // Maak de vloer en muren meteen bij het openen van de pagina.
+        addBoundaries();
+        // Voeg ook de physics-rechthoeken van de kaarten toe.
+        World.add(engine.world, cards.map(({ body }) => body));
+
+// 6. Stuur na elke rekenstap de physics-positie naar de zichtbare kaarten.
+        Events.on(engine, "afterUpdate", () => {
+            cards.forEach(({ element, body, width, height }) => {
+                // Matter geeft het midden; CSS plaatst vanaf de linkerbovenhoek.
+                const x = body.position.x - width / 2;
+                const y = body.position.y - height / 2;
+                element.style.transform =
+                    // Verplaats en draai de zichtbare kaart naar de plek van de physics-kaart.
+                    `translate3d(${x}px, ${y}px, 0) rotate(${body.angle}rad)`;
+            });
+        });
+
+// 7. Start de simulatie en houd de muren op hun plek bij een schermverandering.
+        Runner.run(Runner.create(), engine);
+        window.addEventListener("resize", addBoundaries);
+    }
+</script>
+
 <style>
     main {
-        /* 100vh min de hoogte van de physics-tafel */
+        /* Ruimte boven de vaste tafel en aan de zijkanten van de kaarten. */
         min-height: calc(100vh - 50px);
         padding: 1rem 2rem 70px;
     }

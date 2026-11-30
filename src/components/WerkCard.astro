@@ -10,10 +10,10 @@ interface Props {
 const { images } = Astro.props;
 ---
 
-<div class="werk-images" id="werk-images">
+<div class="werk-images">
     {images.map((image) => (
         <a class="werk-card" data-werk-card href={image.href}>
-            <img src={image.src} alt={image.alt} width="300px" height="160px"/>
+            <img src={image.src} alt={image.alt} width="300" height="160" />
         </a>
     ))}
 </div>
@@ -22,7 +22,6 @@ const { images } = Astro.props;
     .werk-images {
         display: flex;
         flex-wrap: wrap;
-        flex-direction: row;
         gap: 2rem;
     }
 
@@ -30,6 +29,11 @@ const { images } = Astro.props;
         display: block;
         width: 300px;
         height: 160px;
+
+        @media (max-width: 768px) {
+            width: 150px;
+            height: 86px;
+        }
     }
 
     .werk-card img {
