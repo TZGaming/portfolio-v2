@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import WerkCard from "../components/WerkCard.astro";
+import PhysicsTafel from "../components/PhysicsTafel.astro";
 
 const werkFotos = [
     {
@@ -41,4 +42,8 @@ const werkFotos = [
         <h1>Tom Zuidervaart</h1>
         <WerkCard images={werkFotos} />
     </main>
+
+    <footer>
+        <PhysicsTafel />
+    </footer>
 </BaseLayout>
