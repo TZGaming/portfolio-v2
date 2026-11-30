@@ -9,5 +9,10 @@
   "dependencies": {
     "astro": "^7.4.13",
     "matter-js": "^0.20.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/matter-js": "^0.20.2",
+    "typescript": "^6.0.3"
   }
 }
