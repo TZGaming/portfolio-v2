@@ -38,12 +38,20 @@ const werkFotos = [
 ---
 
 <BaseLayout>
-    <main>
+    <main id="physics-field">
         <h1>Tom Zuidervaart</h1>
         <WerkCard images={werkFotos} />
     </main>
 
     <footer>
-        <PhysicsTafel />
+        <PhysicsTafel height={50} />
     </footer>
 </BaseLayout>
+
+<style>
+    main {
+        /* 100vh min de hoogte van de physics-tafel */
+        min-height: calc(100vh - 50px);
+        padding: 1rem 2rem 70px;
+    }
+</style>
